@@ -1,3 +1,5 @@
+import type { ItemDefinition, ItemType } from './types.ts';
+
 export const SCENE_WIDTH = 840;
 export const SCENE_HEIGHT = 280;
 
@@ -20,7 +22,7 @@ export const SHIELD_SPAWN_CHANCE = 0.12;
 
 export const STORAGE_KEY = 'dino-game-state';
 
-export const ITEM_DEFINITIONS = {
+export const ITEM_DEFINITIONS: Record<ItemType, ItemDefinition> = {
   shield: {
     type: 'shield',
     name: 'Защитный щит',

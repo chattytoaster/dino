@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { BASE_SPEED, MAX_SPEED, MAX_ACTIVE_ITEMS, SCENE_HEIGHT } from './constants.js';
+import { BASE_SPEED, MAX_SPEED, MAX_ACTIVE_ITEMS, SCENE_HEIGHT } from './constants.ts';
 
 export const ActiveItemSchema = z.object({
   id: z.string().min(1).max(64),
@@ -53,3 +53,5 @@ export const GameStateSchema = z.object({
   hasFiredRecordConfettiThisRun: z.boolean(),
   savedAt: z.number().min(1700000000000).max(2500000000000),
 });
+
+export type GameStateFromSchema = z.infer<typeof GameStateSchema>;
