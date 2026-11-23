@@ -1,6 +1,6 @@
 import confetti from 'canvas-confetti';
 
-export function fireRecordConfetti() {
+export function fireRecordConfetti(): void {
   if (typeof window !== 'undefined' && typeof confetti === 'function') {
     confetti({
       particleCount: 70,

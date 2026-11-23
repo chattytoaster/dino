@@ -9,9 +9,17 @@ import {
   PLAYER_HEIGHT,
   COLLECTIBLE_SIZE,
   MAX_ACTIVE_ITEMS,
-} from './constants.js';
+} from './constants.ts';
+import type {
+  ActiveItem,
+  Box,
+  Collectible,
+  CollisionResult,
+  GameState,
+  PlayerState,
+} from './types.ts';
 
-export function createInitialState(record = 0, playerName = 'Дино') {
+export function createInitialState(record = 0, playerName = 'Дино'): GameState {
   const safeRecord = Math.max(0, Math.floor(record) || 0);
   return {
     status: 'ready',
@@ -35,7 +43,7 @@ export function createInitialState(record = 0, playerName = 'Дино') {
   };
 }
 
-export function applyJump(player) {
+export function applyJump(player: PlayerState): PlayerState {
   if (player.isJumping || player.y > 0) {
     return player;
   }
@@ -46,7 +54,7 @@ export function applyJump(player) {
   };
 }
 
-export function updatePhysics(player, dt) {
+export function updatePhysics(player: PlayerState, dt: number): PlayerState {
   if (!player.isJumping && player.y === 0) {
     return player;
   }
@@ -69,7 +77,7 @@ export function updatePhysics(player, dt) {
   };
 }
 
-export function checkCollision(playerBox, entityBox) {
+export function checkCollision(playerBox: Box, entityBox: Box): boolean {
   const padX = 8;
   const padY = 6;
 
@@ -86,12 +94,16 @@ export function checkCollision(playerBox, entityBox) {
   return aLeft < bRight && aRight > bLeft && aBottom < bTop && aTop > bBottom;
 }
 
-export function updateScore(currentScore, speed, dt) {
+export function updateScore(currentScore: number, speed: number, dt: number): number {
   const points = (speed / 10) * dt;
   return currentScore + points;
 }
 
-export function updateRecord(state, currentScoreInt, onRecordBreak) {
+export function updateRecord(
+  state: GameState,
+  currentScoreInt: number,
+  onRecordBreak?: () => void,
+): GameState {
   if (currentScoreInt <= state.record) {
     return state;
   }
@@ -111,11 +123,11 @@ export function updateRecord(state, currentScoreInt, onRecordBreak) {
   };
 }
 
-export function calculateSpeed(score) {
+export function calculateSpeed(score: number): number {
   return Math.min(MAX_SPEED, BASE_SPEED + score * (SPEED_GROWTH / 10));
 }
 
-export function handleObstacleCollision(state) {
+export function handleObstacleCollision(state: GameState): CollisionResult {
   const shield = state.activeItems.find((item) => item.type === 'shield');
 
   if (shield) {
@@ -136,23 +148,23 @@ export function handleObstacleCollision(state) {
   };
 }
 
-export function addActiveItem(items, item) {
+export function addActiveItem(items: ActiveItem[], item: ActiveItem): ActiveItem[] {
   if (items.length >= MAX_ACTIVE_ITEMS) {
     return items;
   }
   return [...items, item];
 }
 
-export function removeActiveItem(items, itemId) {
+export function removeActiveItem(items: ActiveItem[], itemId: string): ActiveItem[] {
   return items.filter((item) => item.id !== itemId);
 }
 
-export function handleCollectiblePickup(state, collectible) {
+export function handleCollectiblePickup(state: GameState, collectible: Collectible): GameState {
   if (collectible.type !== 'shield' || state.activeItems.length >= MAX_ACTIVE_ITEMS) {
     return state;
   }
 
-  const item = {
+  const item: ActiveItem = {
     id: collectible.id,
     type: 'shield',
     name: collectible.name,
@@ -165,8 +177,16 @@ export function handleCollectiblePickup(state, collectible) {
   };
 }
 
-export function updateActiveItems(items, dt) {
-  const result = [];
+export function updateActiveItems(items: ActiveItem[], dt: number): ActiveItem[] {
+  if (items.length === 0) {
+    return items;
+  }
+  const hasExpiring = items.some((item) => typeof item.timeLeft === 'number');
+  if (!hasExpiring) {
+    return items;
+  }
+
+  const result: ActiveItem[] = [];
   for (const item of items) {
     if (typeof item.timeLeft === 'number') {
       const nextTime = item.timeLeft - dt;
@@ -180,7 +200,11 @@ export function updateActiveItems(items, dt) {
   return result;
 }
 
-export function moveEntities(entities, speed, dt) {
+export function moveEntities<T extends { x: number; width?: number }>(
+  entities: T[],
+  speed: number,
+  dt: number,
+): T[] {
   return entities
     .map((entity) => ({
       ...entity,
@@ -192,7 +216,7 @@ export function moveEntities(entities, speed, dt) {
     });
 }
 
-export function getPlayerBox(player) {
+export function getPlayerBox(player: PlayerState): Box {
   return {
     x: PLAYER_X,
     y: player.y,

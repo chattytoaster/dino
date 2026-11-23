@@ -1,23 +1,23 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { loadGameState, saveGameState, clearGameState } from '../src/game/storage.js';
-import { createInitialState } from '../src/game/rules.js';
+import { loadGameState, saveGameState, clearGameState } from '../src/game/storage.ts';
+import { createInitialState } from '../src/game/rules.ts';
+import type { GameState } from '../src/game/types.ts';
 
 class MockStorage {
-  constructor() {
-    this.store = new Map();
+  private store = new Map<string, string>();
+
+  getItem(key: string): string | null {
+    return this.store.has(key) ? this.store.get(key)! : null;
   }
-  getItem(key) {
-    return this.store.has(key) ? this.store.get(key) : null;
-  }
-  setItem(key, value) {
+  setItem(key: string, value: string): void {
     this.store.set(key, String(value));
   }
-  removeItem(key) {
+  removeItem(key: string): void {
     this.store.delete(key);
   }
-  clear() {
+  clear(): void {
     this.store.clear();
   }
 }
@@ -34,7 +34,7 @@ describe('Сохранение и валидация через Zod (storage and
 
   it('корректно сохраняет и восстанавливает валидное состояние со всеми таймерами и флагами', () => {
     const storage = new MockStorage();
-    const originalState = {
+    const originalState: GameState = {
       ...createInitialState(250, 'Рекс-Бегун'),
       status: 'running',
       score: 120,
@@ -90,7 +90,6 @@ describe('Сохранение и валидация через Zod (storage and
 
   it('пустой объект без обязательных полей не проходит валидацию и сбрасывается', () => {
     const storage = new MockStorage();
-    // Без .default() пустой объект не должен считаться валидным состоянием
     storage.setItem('dino-game-state', JSON.stringify({}));
 
     const state = loadGameState(storage);
@@ -102,7 +101,7 @@ describe('Сохранение и валидация через Zod (storage and
 
   it('пустое имя игрока (удалённое пользователем) корректно сохраняется и загружается', () => {
     const storage = new MockStorage();
-    const stateWithEmptyName = {
+    const stateWithEmptyName: GameState = {
       ...createInitialState(100, ''),
       playerName: '',
     };
@@ -115,7 +114,7 @@ describe('Сохранение и валидация через Zod (storage and
 
   it('счёт больше 99999 (например 100000) успешно сохраняется и восстанавливается', () => {
     const storage = new MockStorage();
-    const highState = {
+    const highState: GameState = {
       ...createInitialState(250000),
       score: 150000,
       record: 250000,

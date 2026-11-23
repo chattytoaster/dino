@@ -16,8 +16,9 @@ import {
   updateRecord,
   updateActiveItems,
   getPlayerBox,
-} from '../src/game/rules.js';
-import { BASE_SPEED, JUMP_SPEED, MAX_SPEED, MAX_ACTIVE_ITEMS } from '../src/game/constants.js';
+} from '../src/game/rules.ts';
+import { BASE_SPEED, JUMP_SPEED, MAX_SPEED, MAX_ACTIVE_ITEMS } from '../src/game/constants.ts';
+import type { ActiveItem, Collectible, GameState } from '../src/game/types.ts';
 
 describe('Правила игры (game rules)', () => {
   describe('Правило 1: Физика прыжка и ограничения в воздухе', () => {
@@ -77,7 +78,7 @@ describe('Правила игры (game rules)', () => {
 
   describe('Правило 3: Столкновение с препятствием и спасение щитом', () => {
     it('столкновение без щита приводит к завершению игры (gameover)', () => {
-      const state = {
+      const state: GameState = {
         ...createInitialState(100),
         status: 'running',
         score: 150,
@@ -93,7 +94,7 @@ describe('Правила игры (game rules)', () => {
     });
 
     it('наличие щита поглощает удар, тратит щит и спасает от gameover', () => {
-      const state = {
+      const state: GameState = {
         ...createInitialState(100),
         status: 'running',
         score: 80,
@@ -125,8 +126,8 @@ describe('Правила игры (game rules)', () => {
 
   describe('Правило 5: Работа со списком активных предметов (щитов)', () => {
     it('щит успешно добавляется в список с ограничением максимума', () => {
-      let items = [];
-      const item = { id: 'shield-1', type: 'shield', name: 'Щит', icon: '🛡️' };
+      let items: ActiveItem[] = [];
+      const item: ActiveItem = { id: 'shield-1', type: 'shield', name: 'Щит', icon: '🛡️' };
       items = addActiveItem(items, item);
 
       assert.equal(items.length, 1);
@@ -145,7 +146,7 @@ describe('Правила игры (game rules)', () => {
     });
 
     it('щит успешно удаляется из списка по id', () => {
-      const items = [
+      const items: ActiveItem[] = [
         { id: 'shield-1', type: 'shield', name: 'Щит 1', icon: '🛡️' },
         { id: 'shield-2', type: 'shield', name: 'Щит 2', icon: '🛡️' },
       ];
@@ -157,11 +158,13 @@ describe('Правила игры (game rules)', () => {
 
     it('подбор щита на трассе добавляет его в список активных предметов', () => {
       const state = createInitialState();
-      const collectible = {
+      const collectible: Collectible = {
         id: 'shield-road-1',
         type: 'shield',
         name: 'Защитный щит',
         icon: '🛡️',
+        x: 100,
+        y: 20,
         width: 32,
         height: 32,
       };
@@ -174,9 +177,18 @@ describe('Правила игры (game rules)', () => {
 
   describe('Правило 6: Движение сущностей (препятствий и бонусов)', () => {
     it('бонусы перемещаются по экрану и не отфильтровываются ошибочно', () => {
-      const collectibles = [
-        { id: 'c-1', x: 200, y: 20, width: 32, height: 32, type: 'shield' },
-        { id: 'c-2', x: 100, y: 80, type: 'shield' }, // без явного указания width
+      const collectibles: Collectible[] = [
+        {
+          id: 'c-1',
+          x: 200,
+          y: 20,
+          width: 32,
+          height: 32,
+          type: 'shield',
+          name: 'Щит',
+          icon: '🛡️',
+        },
+        { id: 'c-2', x: 100, y: 80, type: 'shield', name: 'Щит', icon: '🛡️' },
       ];
       const moved = moveEntities(collectibles, 100, 0.5);
 
@@ -188,7 +200,7 @@ describe('Правила игры (game rules)', () => {
 
   describe('Правило 7: Побитие рекорда за партию (конфетти только 1 раз)', () => {
     it('функция updateRecord обновляет рекорд и вызывает коллбэк салюта ровно один раз за забег', () => {
-      let state = {
+      let state: GameState = {
         ...createInitialState(100),
         status: 'running',
         record: 100,
@@ -217,7 +229,7 @@ describe('Правила игры (game rules)', () => {
     });
 
     it('при recordAtStart равном 0 салют не вызывается', () => {
-      let state = {
+      let state: GameState = {
         ...createInitialState(0),
         status: 'running',
         record: 0,
@@ -233,7 +245,7 @@ describe('Правила игры (game rules)', () => {
     });
 
     it('после перезагрузки страницы с hasFiredRecordConfettiThisRun: true салют не вызывается повторно', () => {
-      let state = {
+      let state: GameState = {
         ...createInitialState(100),
         status: 'running',
         record: 150,
@@ -251,7 +263,7 @@ describe('Правила игры (game rules)', () => {
 
   describe('Правило 8: Обновление таймеров активных предметов', () => {
     it('уменьшает timeLeft и удаляет истёкшие предметы, сохраняя бессрочные', () => {
-      const items = [
+      const items: ActiveItem[] = [
         { id: '1', type: 'shield', name: 'Временный', icon: '🛡️', timeLeft: 1.0 },
         { id: '2', type: 'shield', name: 'Постоянный', icon: '🛡️' },
       ];
