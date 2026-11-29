@@ -1,4 +1,4 @@
-export type GameStatus = 'ready' | 'running' | 'paused' | 'gameover';
+export type GameStatus = 'ready' | 'running' | 'gameover';
 
 export interface PlayerState {
   y: number;
@@ -74,5 +74,5 @@ export interface ItemDefinition {
 
 export interface GameEngineOptions {
   onRender?: (state: GameState) => void;
-  storage?: Storage;
+  storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
 }

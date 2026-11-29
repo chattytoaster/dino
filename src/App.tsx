@@ -54,13 +54,6 @@ export const App: React.FC = () => {
     [engine],
   );
 
-  const handleAddItem = useCallback(
-    (type: 'shield' = 'shield') => {
-      engine.addItem(type);
-    },
-    [engine],
-  );
-
   const handleRemoveItem = useCallback(
     (id: string) => {
       engine.removeItem(id);
@@ -72,16 +65,18 @@ export const App: React.FC = () => {
     engine.clearItems();
   }, [engine]);
 
+  const displayedScore = Math.floor(state.score);
+
   return (
     <main className="game" aria-label="Дино">
-      <Header score={state.score} record={state.record} />
+      <Header score={displayedScore} record={state.record} />
 
       <GameScene
         player={state.player}
         obstacles={state.obstacles}
         collectibles={state.collectibles}
         status={state.status}
-        score={state.score}
+        score={state.status === 'gameover' ? state.score : 0}
         activeItems={state.activeItems}
         onJump={handleJump}
       />
@@ -97,7 +92,6 @@ export const App: React.FC = () => {
       <Inventory
         items={state.activeItems}
         maxItems={MAX_ACTIVE_ITEMS}
-        onAddItem={handleAddItem}
         onRemoveItem={handleRemoveItem}
         onClearItems={handleClearItems}
       />

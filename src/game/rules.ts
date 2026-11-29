@@ -205,6 +205,9 @@ export function moveEntities<T extends { x: number; width?: number }>(
   speed: number,
   dt: number,
 ): T[] {
+  if (entities.length === 0) {
+    return entities;
+  }
   return entities
     .map((entity) => ({
       ...entity,

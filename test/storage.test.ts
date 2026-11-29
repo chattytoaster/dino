@@ -156,4 +156,114 @@ describe('Сохранение и валидация через Zod (storage and
     clearGameState(storage);
     assert.equal(storage.getItem('dino-game-state'), null);
   });
+
+  it('отклоняет несогласованное состояние игрока (y = 0, vy = 0, но isJumping = true)', () => {
+    const storage = new MockStorage();
+    const inconsistentPlayerPayload: GameState = {
+      ...createInitialState(100),
+      status: 'running',
+      player: { y: 0, vy: 0, isJumping: true },
+    };
+    storage.setItem('dino-game-state', JSON.stringify(inconsistentPlayerPayload));
+
+    const state = loadGameState(storage);
+    assert.equal(state.status, 'ready');
+    assert.equal(state.player.isJumping, false);
+    assert.equal(storage.getItem('dino-game-state'), null);
+  });
+
+  it('отклоняет игрока в воздухе (y > 0) с isJumping = false', () => {
+    const storage = new MockStorage();
+    const midAirNotJumping: GameState = {
+      ...createInitialState(100),
+      status: 'running',
+      player: { y: 45, vy: 120, isJumping: false },
+    };
+    storage.setItem('dino-game-state', JSON.stringify(midAirNotJumping));
+
+    const state = loadGameState(storage);
+    assert.equal(state.status, 'ready');
+    assert.equal(storage.getItem('dino-game-state'), null);
+  });
+
+  it('отклоняет состояние, где текущий счёт превышает рекорд или recordAtStart > record', () => {
+    const storage = new MockStorage();
+    const scoreExceedsRecord: GameState = {
+      ...createInitialState(50),
+      status: 'running',
+      score: 120,
+      record: 50,
+    };
+    storage.setItem('dino-game-state', JSON.stringify(scoreExceedsRecord));
+    assert.equal(loadGameState(storage).status, 'ready');
+
+    const badStartRecord: GameState = {
+      ...createInitialState(50),
+      status: 'running',
+      record: 100,
+      recordAtStart: 200,
+    };
+    storage.setItem('dino-game-state', JSON.stringify(badStartRecord));
+    assert.equal(loadGameState(storage).record, 0);
+  });
+
+  it('отклоняет состояние с spawnTimer >= nextSpawnInterval или сущностями в статусе ready', () => {
+    const storage = new MockStorage();
+    const badTimer: GameState = {
+      ...createInitialState(50),
+      status: 'running',
+      spawnTimer: 2.0,
+      nextSpawnInterval: 1.5,
+    };
+    storage.setItem('dino-game-state', JSON.stringify(badTimer));
+    assert.equal(loadGameState(storage).status, 'ready');
+
+    const readyWithObstacles: GameState = {
+      ...createInitialState(50),
+      status: 'ready',
+      obstacles: [{ id: 'obs-1', x: 300, width: 26, height: 44, type: 'single' }],
+    };
+    storage.setItem('dino-game-state', JSON.stringify(readyWithObstacles));
+    assert.equal(loadGameState(storage).obstacles.length, 0);
+  });
+
+  it('отклоняет состояние с дублирующимися id в активных предметах', () => {
+    const storage = new MockStorage();
+    const duplicateItems: GameState = {
+      ...createInitialState(50),
+      status: 'running',
+      activeItems: [
+        { id: 'dup-1', type: 'shield', name: 'Защитный щит', icon: '🛡️' },
+        { id: 'dup-1', type: 'shield', name: 'Защитный щит', icon: '🛡️' },
+      ],
+    };
+    storage.setItem('dino-game-state', JSON.stringify(duplicateItems));
+
+    const state = loadGameState(storage);
+    assert.equal(state.status, 'ready');
+    assert.equal(state.activeItems.length, 0);
+  });
+
+  it('отклоняет gameover при наличии щита и салют при нулевом стартовом рекорде', () => {
+    const storage = new MockStorage();
+    const gameoverWithShield: GameState = {
+      ...createInitialState(50),
+      status: 'gameover',
+      score: 40,
+      activeItems: [{ id: 's-1', type: 'shield', name: 'Защитный щит', icon: '🛡️' }],
+    };
+    storage.setItem('dino-game-state', JSON.stringify(gameoverWithShield));
+    assert.equal(loadGameState(storage).status, 'ready');
+
+    const invalidConfetti: GameState = {
+      ...createInitialState(0),
+      status: 'running',
+      score: 10,
+      record: 10,
+      recordAtStart: 0,
+      hasFiredRecordConfettiThisRun: true,
+    };
+    storage.setItem('dino-game-state', JSON.stringify(invalidConfetti));
+    assert.equal(loadGameState(storage).hasFiredRecordConfettiThisRun, false);
+  });
 });

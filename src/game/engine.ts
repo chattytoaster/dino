@@ -7,7 +7,6 @@ import {
   SHIELD_SPAWN_CHANCE,
 } from './constants.ts';
 import {
-  addActiveItem,
   applyJump,
   calculateSpeed,
   checkCollision,
@@ -25,7 +24,6 @@ import {
 import { loadGameState, saveGameState } from './storage.ts';
 import { fireRecordConfetti } from './confetti.ts';
 import type {
-  ActiveItem,
   Box,
   Collectible,
   GameEngineOptions,
@@ -39,14 +37,13 @@ function generateId(): string {
 }
 
 export class GameEngine {
-  public state: GameState;
+  private state: GameState;
   private onRender?: (state: GameState) => void;
   private storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
   private listeners: Set<() => void> = new Set();
 
   private lastTimestamp = 0;
   private animId: number | null = null;
-  private renderAnimId: number | null = null;
   private accumulator = 0;
   private saveTimer = 0;
 
@@ -97,35 +94,11 @@ export class GameEngine {
   };
 
   private notify(): void {
-    this.state = {
-      ...this.state,
-      player: { ...this.state.player },
-      obstacles: [...this.state.obstacles],
-      collectibles: [...this.state.collectibles],
-      activeItems: [...this.state.activeItems],
-    };
     if (this.onRender) {
       this.onRender(this.state);
     }
     for (const listener of this.listeners) {
       listener();
-    }
-  }
-
-  public requestRender(): void {
-    if (this.state.status === 'running') {
-      return;
-    }
-    if (this.renderAnimId !== null) {
-      return;
-    }
-    if (typeof requestAnimationFrame !== 'undefined') {
-      this.renderAnimId = requestAnimationFrame(() => {
-        this.renderAnimId = null;
-        this.notify();
-      });
-    } else {
-      this.notify();
     }
   }
 
@@ -145,8 +118,10 @@ export class GameEngine {
     const prevRecord = this.state.record;
     const currentName = this.state.playerName;
 
-    this.state = createInitialState(prevRecord, currentName);
-    this.state.status = 'running';
+    this.state = {
+      ...createInitialState(prevRecord, currentName),
+      status: 'running',
+    };
     this.saveTimer = 0;
     this.accumulator = 0;
 
@@ -160,39 +135,53 @@ export class GameEngine {
       this.start();
       return;
     }
-    this.state.player = applyJump(this.state.player);
+    const nextPlayer = applyJump(this.state.player);
+    if (nextPlayer === this.state.player) {
+      return;
+    }
+    this.state = {
+      ...this.state,
+      player: nextPlayer,
+    };
     this.notify();
   }
 
   public setPlayerName(name: string): void {
-    this.state.playerName = (name || '').slice(0, 30);
-    this.save();
-    this.requestRender();
-  }
-
-  public addItem(type: 'shield' = 'shield'): void {
-    const def = ITEM_DEFINITIONS[type] || ITEM_DEFINITIONS.shield;
-    const newItem: ActiveItem = {
-      id: generateId(),
-      type: def.type,
-      name: def.name,
-      icon: def.icon,
+    const nextName = (name || '').slice(0, 30);
+    if (nextName === this.state.playerName) {
+      return;
+    }
+    this.state = {
+      ...this.state,
+      playerName: nextName,
     };
-    this.state.activeItems = addActiveItem(this.state.activeItems, newItem);
     this.save();
-    this.requestRender();
+    this.notify();
   }
 
   public removeItem(id: string): void {
-    this.state.activeItems = removeActiveItem(this.state.activeItems, id);
+    const nextItems = removeActiveItem(this.state.activeItems, id);
+    if (nextItems.length === this.state.activeItems.length) {
+      return;
+    }
+    this.state = {
+      ...this.state,
+      activeItems: nextItems,
+    };
     this.save();
-    this.requestRender();
+    this.notify();
   }
 
   public clearItems(): void {
-    this.state.activeItems = [];
+    if (this.state.activeItems.length === 0) {
+      return;
+    }
+    this.state = {
+      ...this.state,
+      activeItems: [],
+    };
     this.save();
-    this.requestRender();
+    this.notify();
   }
 
   public resumeLoop(): void {
@@ -211,12 +200,12 @@ export class GameEngine {
     }
   }
 
-  private calculateSpawnInterval(): number {
-    const speedFactor = BASE_SPEED / Math.max(BASE_SPEED, this.state.speed);
+  private calculateSpawnInterval(speed: number): number {
+    const speedFactor = BASE_SPEED / Math.max(BASE_SPEED, speed);
     return Math.max(1.1, 1.4 * speedFactor + Math.random() * 0.9);
   }
 
-  private spawnEntities(): void {
+  private createSpawnedEntities(): { obstacle: Obstacle; collectible: Collectible | null } {
     const rand = Math.random();
     let obsType: ObstacleType = 'single';
     let width = 26;
@@ -238,12 +227,12 @@ export class GameEngine {
       height,
       type: obsType,
     };
-    this.state.obstacles.push(obstacle);
 
+    let collectible: Collectible | null = null;
     if (Math.random() < SHIELD_SPAWN_CHANCE) {
       const def = ITEM_DEFINITIONS.shield;
       const collectibleY = Math.random() < 0.5 ? 20 : 90;
-      this.state.collectibles.push({
+      collectible = {
         id: generateId(),
         x: SCENE_WIDTH + 140,
         y: collectibleY,
@@ -252,34 +241,61 @@ export class GameEngine {
         type: 'shield',
         name: def.name,
         icon: def.icon,
-      });
+      };
     }
+
+    return { obstacle, collectible };
   }
 
   public tick(dt: number): void {
-    this.state.player = updatePhysics(this.state.player, dt);
-    this.state.score = updateScore(this.state.score, this.state.speed, dt);
-    const currentScoreInt = Math.floor(this.state.score);
+    const nextScore = updateScore(this.state.score, this.state.speed, dt);
+    const currentScoreInt = Math.floor(nextScore);
 
-    this.state = updateRecord(this.state, currentScoreInt, fireRecordConfetti);
+    let nextState: GameState = updateRecord(
+      {
+        ...this.state,
+        player: updatePhysics(this.state.player, dt),
+        score: nextScore,
+      },
+      currentScoreInt,
+      fireRecordConfetti,
+    );
 
-    this.state.speed = calculateSpeed(this.state.score);
+    const nextSpeed = calculateSpeed(nextState.score);
+    let nextSpawnTimer = nextState.spawnTimer + dt;
+    let nextSpawnInterval = nextState.nextSpawnInterval;
+    let nextObstacles = nextState.obstacles;
+    let nextCollectibles = nextState.collectibles;
 
-    this.state.spawnTimer += dt;
-    if (this.state.spawnTimer >= this.state.nextSpawnInterval) {
-      this.spawnEntities();
-      this.state.spawnTimer = 0;
-      this.state.nextSpawnInterval = this.calculateSpawnInterval();
+    if (nextSpawnTimer >= nextSpawnInterval) {
+      const { obstacle, collectible } = this.createSpawnedEntities();
+      nextObstacles = [...nextObstacles, obstacle];
+      if (collectible) {
+        nextCollectibles = [...nextCollectibles, collectible];
+      }
+      nextSpawnTimer = 0;
+      nextSpawnInterval = this.calculateSpawnInterval(nextSpeed);
     }
 
-    this.state.obstacles = moveEntities(this.state.obstacles, this.state.speed, dt);
-    this.state.collectibles = moveEntities(this.state.collectibles, this.state.speed, dt);
-    this.state.activeItems = updateActiveItems(this.state.activeItems, dt);
+    nextObstacles = moveEntities(nextObstacles, nextSpeed, dt);
+    nextCollectibles = moveEntities(nextCollectibles, nextSpeed, dt);
+    const nextActiveItems = updateActiveItems(nextState.activeItems, dt);
 
-    const playerBox = getPlayerBox(this.state.player);
+    nextState = {
+      ...nextState,
+      speed: nextSpeed,
+      spawnTimer: nextSpawnTimer,
+      nextSpawnInterval,
+      obstacles: nextObstacles,
+      collectibles: nextCollectibles,
+      activeItems: nextActiveItems,
+    };
 
+    const playerBox = getPlayerBox(nextState.player);
+
+    let pickedAny = false;
     const remainingCollectibles: Collectible[] = [];
-    for (const item of this.state.collectibles) {
+    for (const item of nextState.collectibles) {
       const itemBox: Box = {
         x: item.x,
         y: item.y,
@@ -287,16 +303,23 @@ export class GameEngine {
         height: item.height ?? COLLECTIBLE_SIZE,
       };
       if (checkCollision(playerBox, itemBox)) {
-        this.state = handleCollectiblePickup(this.state, item);
+        nextState = handleCollectiblePickup(nextState, item);
+        pickedAny = true;
       } else {
         remainingCollectibles.push(item);
       }
     }
-    this.state.collectibles = remainingCollectibles;
+    if (pickedAny) {
+      nextState = {
+        ...nextState,
+        collectibles: remainingCollectibles,
+      };
+    }
 
     let gameOverTriggered = false;
+    let shieldAbsorbed = false;
     const remainingObstacles: Obstacle[] = [];
-    for (const obstacle of this.state.obstacles) {
+    for (const obstacle of nextState.obstacles) {
       const obstacleBox: Box = {
         x: obstacle.x,
         y: 0,
@@ -305,17 +328,26 @@ export class GameEngine {
       };
 
       if (!gameOverTriggered && checkCollision(playerBox, obstacleBox)) {
-        const result = handleObstacleCollision(this.state);
-        this.state = result;
+        const result = handleObstacleCollision(nextState);
+        const { shieldSaved, ...stateWithoutFlag } = result;
+        nextState = stateWithoutFlag;
         if (result.status === 'gameover') {
           gameOverTriggered = true;
-        } else if (result.shieldSaved) {
+        } else if (shieldSaved) {
+          shieldAbsorbed = true;
           continue;
         }
       }
       remainingObstacles.push(obstacle);
     }
-    this.state.obstacles = remainingObstacles;
+    if (shieldAbsorbed) {
+      nextState = {
+        ...nextState,
+        obstacles: remainingObstacles,
+      };
+    }
+
+    this.state = nextState;
 
     if (gameOverTriggered) {
       this.save();
@@ -363,10 +395,6 @@ export class GameEngine {
 
   public destroy(): void {
     this.detach();
-    if (this.renderAnimId !== null && typeof cancelAnimationFrame !== 'undefined') {
-      cancelAnimationFrame(this.renderAnimId);
-      this.renderAnimId = null;
-    }
     this.listeners.clear();
   }
 }

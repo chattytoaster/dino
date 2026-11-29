@@ -5,14 +5,12 @@ import type { ActiveItem } from '../game/types.ts';
 export interface InventoryProps {
   items: ActiveItem[];
   maxItems: number;
-  onAddItem: (type?: 'shield') => void;
   onRemoveItem: (id: string) => void;
   onClearItems: () => void;
 }
 
 export const Inventory: React.FC<InventoryProps> = React.memo(
-  ({ items, maxItems, onAddItem, onRemoveItem, onClearItems }) => {
-    const isFull = items.length >= maxItems;
+  ({ items, maxItems, onRemoveItem, onClearItems }) => {
     const isEmpty = items.length === 0;
 
     return (
@@ -22,15 +20,6 @@ export const Inventory: React.FC<InventoryProps> = React.memo(
             Бонусы (<span id="itemsCount">{items.length}</span>/{maxItems})
           </h2>
           <div className="bonus-quick-add">
-            <button
-              type="button"
-              className="chip-btn"
-              data-add-bonus="shield"
-              disabled={isFull}
-              onClick={() => onAddItem('shield')}
-            >
-              + 🛡️ Добавить щит
-            </button>
             <button
               type="button"
               className="chip-btn chip-danger"
@@ -45,9 +34,7 @@ export const Inventory: React.FC<InventoryProps> = React.memo(
 
         <ul className="items-list" id="activeItemsList">
           {isEmpty ? (
-            <li className="empty-state">
-              Список пуст. Собери щит на трассе или добавь кнопкой выше.
-            </li>
+            <li className="empty-state">Список пуст. Собери щит на трассе.</li>
           ) : (
             items.map((item) => <InventoryItem key={item.id} item={item} onRemove={onRemoveItem} />)
           )}
