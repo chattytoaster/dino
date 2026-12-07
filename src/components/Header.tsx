@@ -1,21 +1,27 @@
 import React from 'react';
 import { ScoreBoard } from './ScoreBoard.tsx';
+import { SettingsBar } from './SettingsBar.tsx';
+import { useSelectedDino } from '../context/GameContext.tsx';
 
-export interface HeaderProps {
-  score: number;
-  record: number;
-}
+export const Header: React.FC = () => {
+  const { selectedDino, status } = useSelectedDino();
 
-export const Header: React.FC<HeaderProps> = React.memo(({ score, record }) => {
   return (
     <header className="topbar">
-      <div>
+      <div className="topbar-brand">
         <p className="eyebrow">RUNNER</p>
         <h1 className="title">Дино</h1>
+        <p className="runner-subtitle">
+          {status === 'ready' && selectedDino
+            ? `Персонаж: ${selectedDino.name}`
+            : 'Персонаж: Классический Дино'}
+        </p>
       </div>
-      <ScoreBoard score={score} record={record} />
+
+      <div className="topbar-right">
+        <SettingsBar />
+        <ScoreBoard />
+      </div>
     </header>
   );
-});
-
-Header.displayName = 'Header';
+};

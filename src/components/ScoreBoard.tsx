@@ -1,12 +1,10 @@
 import React from 'react';
+import { useGameSelector } from '../context/GameContext.tsx';
 
-export interface ScoreBoardProps {
-  score: number;
-  record: number;
-}
-
-export const ScoreBoard: React.FC<ScoreBoardProps> = React.memo(({ score, record }) => {
-  const formattedScore = String(Math.floor(score)).padStart(5, '0');
+export const ScoreBoard: React.FC = () => {
+  const score = useGameSelector((s) => Math.floor(s.score));
+  const record = useGameSelector((s) => s.record);
+  const formattedScore = String(score).padStart(5, '0');
   const formattedRecord = String(Math.floor(record)).padStart(5, '0');
 
   return (
@@ -21,6 +19,4 @@ export const ScoreBoard: React.FC<ScoreBoardProps> = React.memo(({ score, record
       </div>
     </div>
   );
-});
-
-ScoreBoard.displayName = 'ScoreBoard';
+};

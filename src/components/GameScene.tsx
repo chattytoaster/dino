@@ -4,46 +4,36 @@ import { Ground } from './Ground.tsx';
 import { Player } from './Player.tsx';
 import { EntitiesLayer } from './EntitiesLayer.tsx';
 import { MessageOverlay } from './MessageOverlay.tsx';
-import type { ActiveItem, Collectible, GameStatus, Obstacle, PlayerState } from '../game/types.ts';
+import { useGameActions, useGameSelector } from '../context/GameContext.tsx';
+import { useSettings } from '../context/SettingsContext.tsx';
 
-export interface GameSceneProps {
-  player: PlayerState;
-  obstacles: Obstacle[];
-  collectibles: Collectible[];
-  status: GameStatus;
-  score: number;
-  activeItems: ActiveItem[];
-  onJump: () => void;
-}
+export const GameScene: React.FC = () => {
+  const obstacles = useGameSelector((s) => s.obstacles);
+  const collectibles = useGameSelector((s) => s.collectibles);
+  const { jump } = useGameActions();
+  const { theme } = useSettings();
 
-export const GameScene: React.FC<GameSceneProps> = React.memo(
-  ({ player, obstacles, collectibles, status, score, activeItems, onJump }) => {
-    const hasShield = activeItems.some((item) => item.type === 'shield');
+  const handlePointerDown = useCallback(
+    (e: React.PointerEvent<HTMLElement>) => {
+      e.preventDefault();
+      jump();
+    },
+    [jump],
+  );
 
-    const handlePointerDown = useCallback(
-      (e: React.PointerEvent<HTMLElement>) => {
-        e.preventDefault();
-        onJump();
-      },
-      [onJump],
-    );
-
-    return (
-      <section
-        className="scene"
-        id="scene"
-        tabIndex={0}
-        aria-label="Игровое поле"
-        onPointerDown={handlePointerDown}
-      >
-        <Clouds />
-        <Player player={player} hasShield={hasShield} />
-        <EntitiesLayer obstacles={obstacles} collectibles={collectibles} />
-        <Ground />
-        <MessageOverlay status={status} score={score} />
-      </section>
-    );
-  },
-);
-
-GameScene.displayName = 'GameScene';
+  return (
+    <section
+      className={`scene${theme === 'dark' ? ' scene-dark' : ''}`}
+      id="scene"
+      tabIndex={0}
+      aria-label="Игровое поле"
+      onPointerDown={handlePointerDown}
+    >
+      <Clouds />
+      <Player />
+      <EntitiesLayer obstacles={obstacles} collectibles={collectibles} />
+      <Ground />
+      <MessageOverlay />
+    </section>
+  );
+};

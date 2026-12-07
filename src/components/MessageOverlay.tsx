@@ -1,12 +1,9 @@
 import React from 'react';
-import type { GameStatus } from '../game/types.ts';
+import { useGameSelector } from '../context/GameContext.tsx';
 
-export interface MessageOverlayProps {
-  status: GameStatus;
-  score: number;
-}
-
-export const MessageOverlay: React.FC<MessageOverlayProps> = React.memo(({ status, score }) => {
+export const MessageOverlay: React.FC = () => {
+  const status = useGameSelector((s) => s.status);
+  const finalScore = useGameSelector((s) => (s.status === 'gameover' ? Math.floor(s.score) : 0));
   const isHidden = status === 'running';
 
   let title = 'Готов к забегу?';
@@ -14,7 +11,7 @@ export const MessageOverlay: React.FC<MessageOverlayProps> = React.memo(({ statu
 
   if (status === 'gameover') {
     title = 'Игра окончена!';
-    subtitle = `Счёт: ${Math.floor(score)}. Нажми «Заново» или пробел`;
+    subtitle = `Счёт: ${finalScore}. Нажми «Заново» или пробел`;
   }
 
   return (
@@ -27,6 +24,4 @@ export const MessageOverlay: React.FC<MessageOverlayProps> = React.memo(({ statu
       <span id="messageSubtitle">{subtitle}</span>
     </div>
   );
-});
-
-MessageOverlay.displayName = 'MessageOverlay';
+};

@@ -1,47 +1,41 @@
 import React from 'react';
 import { InventoryItem } from './InventoryItem.tsx';
-import type { ActiveItem } from '../game/types.ts';
+import { MAX_ACTIVE_ITEMS } from '../game/constants.ts';
+import { useGameActions, useGameSelector } from '../context/GameContext.tsx';
 
-export interface InventoryProps {
-  items: ActiveItem[];
-  maxItems: number;
-  onRemoveItem: (id: string) => void;
-  onClearItems: () => void;
-}
+export const Inventory: React.FC = () => {
+  const activeItems = useGameSelector((s) => s.activeItems);
+  const { removeItem, clearItems } = useGameActions();
+  const isEmpty = activeItems.length === 0;
 
-export const Inventory: React.FC<InventoryProps> = React.memo(
-  ({ items, maxItems, onRemoveItem, onClearItems }) => {
-    const isEmpty = items.length === 0;
-
-    return (
-      <section className="inventory-section">
-        <div className="inventory-header">
-          <h2>
-            Бонусы (<span id="itemsCount">{items.length}</span>/{maxItems})
-          </h2>
-          <div className="bonus-quick-add">
-            <button
-              type="button"
-              className="chip-btn chip-danger"
-              id="clearItemsBtn"
-              disabled={isEmpty}
-              onClick={onClearItems}
-            >
-              Очистить список
-            </button>
-          </div>
+  return (
+    <section className="inventory-section">
+      <div className="inventory-header">
+        <h2>
+          Бонусы (<span id="itemsCount">{activeItems.length}</span>/{MAX_ACTIVE_ITEMS})
+        </h2>
+        <div className="bonus-quick-add">
+          <button
+            type="button"
+            className="chip-btn chip-danger"
+            id="clearItemsBtn"
+            disabled={isEmpty}
+            onClick={clearItems}
+          >
+            Очистить список
+          </button>
         </div>
+      </div>
 
-        <ul className="items-list" id="activeItemsList">
-          {isEmpty ? (
-            <li className="empty-state">Список пуст. Собери щит на трассе.</li>
-          ) : (
-            items.map((item) => <InventoryItem key={item.id} item={item} onRemove={onRemoveItem} />)
-          )}
-        </ul>
-      </section>
-    );
-  },
-);
-
-Inventory.displayName = 'Inventory';
+      <ul className="items-list" id="activeItemsList">
+        {isEmpty ? (
+          <li className="empty-state">Список пуст. Собери щит на трассе.</li>
+        ) : (
+          activeItems.map((item) => (
+            <InventoryItem key={item.id} item={item} onRemove={removeItem} />
+          ))
+        )}
+      </ul>
+    </section>
+  );
+};
