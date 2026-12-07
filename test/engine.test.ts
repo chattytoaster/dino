@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'vitest';
 
 import { GameEngine } from '../src/game/engine.ts';
 import { createInitialState } from '../src/game/rules.ts';
@@ -33,23 +32,23 @@ describe('GameEngine (иммутабельность снапшотов и по�
 
     engine.jump();
     const snapshotAfterJump = engine.getSnapshot();
-    assert.notEqual(snapshotAfterJump, snapshotAfterStart);
-    assert.equal(snapshotAfterStart.player.isJumping, frozenStartPlayer.isJumping);
-    assert.equal(snapshotAfterStart.player.vy, frozenStartPlayer.vy);
-    assert.equal(snapshotAfterJump.player.isJumping, true);
+    expect(snapshotAfterJump).not.toBe(snapshotAfterStart);
+    expect(snapshotAfterStart.player.isJumping).toBe(frozenStartPlayer.isJumping);
+    expect(snapshotAfterStart.player.vy).toBe(frozenStartPlayer.vy);
+    expect(snapshotAfterJump.player.isJumping).toBe(true);
 
     engine.setPlayerName('Рекс');
     const snapshotAfterRename = engine.getSnapshot();
-    assert.notEqual(snapshotAfterRename, snapshotAfterJump);
-    assert.equal(snapshotAfterStart.playerName, frozenStartName);
-    assert.equal(snapshotAfterRename.playerName, 'Рекс');
+    expect(snapshotAfterRename).not.toBe(snapshotAfterJump);
+    expect(snapshotAfterStart.playerName).toBe(frozenStartName);
+    expect(snapshotAfterRename.playerName).toBe('Рекс');
 
     engine.tick(1 / 60);
     const snapshotAfterTick = engine.getSnapshot();
-    assert.notEqual(snapshotAfterTick, snapshotAfterRename);
-    assert.equal(snapshotAfterStart.score, frozenStartScore);
-    assert.equal(snapshotAfterRename.score, 0);
-    assert.ok(snapshotAfterTick.score > 0);
+    expect(snapshotAfterTick).not.toBe(snapshotAfterRename);
+    expect(snapshotAfterStart.score).toBe(frozenStartScore);
+    expect(snapshotAfterRename.score).toBe(0);
+    expect(snapshotAfterTick.score).toBeGreaterThan(0);
 
     engine.destroy();
   });
@@ -69,15 +68,15 @@ describe('GameEngine (иммутабельность снапшотов и по�
     engine.tick(1 / 60);
     const snap2 = engine.getSnapshot();
 
-    assert.notEqual(snap2, snap1);
-    assert.equal(snap2.activeItems, snap1.activeItems);
-    assert.equal(snap2.collectibles, snap1.collectibles);
-    assert.equal(snap2.playerName, snap1.playerName);
+    expect(snap2).not.toBe(snap1);
+    expect(snap2.activeItems).toBe(snap1.activeItems);
+    expect(snap2.collectibles).toBe(snap1.collectibles);
+    expect(snap2.playerName).toBe(snap1.playerName);
 
     engine.destroy();
   });
 
-  it('синхронно уведомляет подписчиков при setPlayerName, removeItem и clearItems без мутации прошлых снимков', () => {
+  it('синхронно уведомляет подписчиков при setPlayerName, setSelectedDinoId, removeItem и clearItems', () => {
     const storage = new MockStorage();
     const initial: GameState = {
       ...createInitialState(100, 'Дино'),
@@ -98,21 +97,59 @@ describe('GameEngine (иммутабельность снапшотов и по�
     const snapBefore = engine.getSnapshot();
 
     engine.setPlayerName('Новое имя');
-    assert.equal(notifyCount, 1);
-    assert.equal(snapBefore.playerName, 'Дино');
-    assert.equal(engine.getSnapshot().playerName, 'Новое имя');
+    expect(notifyCount).toBe(1);
+    expect(snapBefore.playerName).toBe('Дино');
+    expect(engine.getSnapshot().playerName).toBe('Новое имя');
+
+    engine.setSelectedDinoId('txn:38613');
+    expect(notifyCount).toBe(2);
+    expect(engine.getSnapshot().selectedDinoId).toBe('txn:38613');
 
     engine.removeItem('s-1');
-    assert.equal(notifyCount, 2);
-    assert.equal(snapBefore.activeItems.length, 2);
-    assert.equal(engine.getSnapshot().activeItems.length, 1);
-    assert.equal(engine.getSnapshot().activeItems[0].id, 's-2');
+    expect(notifyCount).toBe(3);
+    expect(snapBefore.activeItems).toHaveLength(2);
+    expect(engine.getSnapshot().activeItems).toHaveLength(1);
+    expect(engine.getSnapshot().activeItems[0].id).toBe('s-2');
 
     engine.clearItems();
-    assert.equal(notifyCount, 3);
-    assert.equal(snapBefore.activeItems.length, 2);
-    assert.equal(engine.getSnapshot().activeItems.length, 0);
+    expect(notifyCount).toBe(4);
+    expect(snapBefore.activeItems).toHaveLength(2);
+    expect(engine.getSnapshot().activeItems).toHaveLength(0);
 
     engine.destroy();
+  });
+
+  it('tick() обновляет рекорд и обрабатывает столкновения с препятствиями (со щитом и без)', () => {
+    const storage = new MockStorage();
+    const stateWithShield: GameState = {
+      ...createInitialState(0, 'Дино'),
+      status: 'running',
+      obstacles: [{ id: 'obs-1', x: 90, width: 26, height: 44, type: 'single' }],
+      activeItems: [{ id: 's-1', type: 'shield', name: 'Защитный щит', icon: '🛡️' }],
+    };
+    saveGameState(stateWithShield, storage);
+
+    const engine = new GameEngine({ storage });
+    engine.tick(1 / 60);
+    expect(engine.getSnapshot().status).toBe('running');
+    expect(engine.getSnapshot().activeItems).toHaveLength(0);
+
+    for (let i = 0; i < 120; i++) {
+      engine.tick(1 / 60);
+    }
+    expect(engine.getSnapshot().record).toBeGreaterThan(0);
+
+    const lethalState: GameState = {
+      ...engine.getSnapshot(),
+      obstacles: [{ id: 'obs-lethal', x: 90, width: 26, height: 44, type: 'single' }],
+      activeItems: [],
+    };
+    saveGameState(lethalState, storage);
+    const engine2 = new GameEngine({ storage });
+    engine2.tick(1 / 60);
+    expect(engine2.getSnapshot().status).toBe('gameover');
+
+    engine.destroy();
+    engine2.destroy();
   });
 });

@@ -1,5 +1,4 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'vitest';
 
 import {
   applyJump,
@@ -26,17 +25,17 @@ describe('Правила игры (game rules)', () => {
       const groundPlayer = { y: 0, vy: 0, isJumping: false };
       const jumpingPlayer = applyJump(groundPlayer);
 
-      assert.equal(jumpingPlayer.isJumping, true);
-      assert.equal(jumpingPlayer.vy, JUMP_SPEED);
-      assert.equal(jumpingPlayer.y, 0);
+      expect(jumpingPlayer.isJumping).toBe(true);
+      expect(jumpingPlayer.vy).toBe(JUMP_SPEED);
+      expect(jumpingPlayer.y).toBe(0);
     });
 
     it('игрок уже в воздухе не может прыгнуть повторно', () => {
       const midAirPlayer = { y: 40, vy: 200, isJumping: true };
       const result = applyJump(midAirPlayer);
 
-      assert.equal(result.vy, 200);
-      assert.equal(result.y, 40);
+      expect(result.vy).toBe(200);
+      expect(result.y).toBe(40);
     });
 
     it('гравитация тянет игрока вниз и при приземлении сбрасывает скорость', () => {
@@ -44,9 +43,9 @@ describe('Правила игры (game rules)', () => {
       const dt = 0.5;
       const landedPlayer = updatePhysics(player, dt);
 
-      assert.equal(landedPlayer.y, 0);
-      assert.equal(landedPlayer.vy, 0);
-      assert.equal(landedPlayer.isJumping, false);
+      expect(landedPlayer.y).toBe(0);
+      expect(landedPlayer.vy).toBe(0);
+      expect(landedPlayer.isJumping).toBe(false);
     });
   });
 
@@ -55,24 +54,21 @@ describe('Правила игры (game rules)', () => {
       const playerBox = { x: 80, y: 0, width: 48, height: 50 };
       const obstacleBox = { x: 90, y: 0, width: 26, height: 44 };
 
-      const isHit = checkCollision(playerBox, obstacleBox);
-      assert.equal(isHit, true);
+      expect(checkCollision(playerBox, obstacleBox)).toBe(true);
     });
 
     it('не фиксирует столкновение, если препятствие далеко впереди', () => {
       const playerBox = { x: 80, y: 0, width: 48, height: 50 };
       const farObstacleBox = { x: 500, y: 0, width: 26, height: 44 };
 
-      const isHit = checkCollision(playerBox, farObstacleBox);
-      assert.equal(isHit, false);
+      expect(checkCollision(playerBox, farObstacleBox)).toBe(false);
     });
 
     it('не фиксирует столкновение, если игрок перепрыгнул препятствие', () => {
       const jumpingPlayerBox = { x: 80, y: 80, width: 48, height: 50 };
       const lowObstacleBox = { x: 85, y: 0, width: 26, height: 40 };
 
-      const isHit = checkCollision(jumpingPlayerBox, lowObstacleBox);
-      assert.equal(isHit, false);
+      expect(checkCollision(jumpingPlayerBox, lowObstacleBox)).toBe(false);
     });
   });
 
@@ -88,9 +84,9 @@ describe('Правила игры (game rules)', () => {
 
       const result = handleObstacleCollision(state);
 
-      assert.equal(result.status, 'gameover');
-      assert.equal(result.shieldSaved, false);
-      assert.equal(result.record, 150);
+      expect(result.status).toBe('gameover');
+      expect(result.shieldSaved).toBe(false);
+      expect(result.record).toBe(150);
     });
 
     it('наличие щита поглощает удар, тратит щит и спасает от gameover', () => {
@@ -103,24 +99,24 @@ describe('Правила игры (game rules)', () => {
 
       const result = handleObstacleCollision(state);
 
-      assert.equal(result.status, 'running');
-      assert.equal(result.shieldSaved, true);
-      assert.equal(result.activeItems.length, 0);
+      expect(result.status).toBe('running');
+      expect(result.shieldSaved).toBe(true);
+      expect(result.activeItems).toHaveLength(0);
     });
   });
 
   describe('Правило 4: Начисление очков и рост скорости', () => {
     it('очки начисляются пропорционально скорости и времени', () => {
       const score = updateScore(10, 300, 1);
-      assert.equal(score, 40);
+      expect(score).toBe(40);
     });
 
     it('скорость растёт вместе со счётом, но не превышает MAX_SPEED', () => {
       const startSpeed = calculateSpeed(0);
-      assert.equal(startSpeed, BASE_SPEED);
+      expect(startSpeed).toBe(BASE_SPEED);
 
       const highSpeed = calculateSpeed(10000);
-      assert.equal(highSpeed, MAX_SPEED);
+      expect(highSpeed).toBe(MAX_SPEED);
     });
   });
 
@@ -130,9 +126,9 @@ describe('Правила игры (game rules)', () => {
       const item: ActiveItem = { id: 'shield-1', type: 'shield', name: 'Щит', icon: '🛡️' };
       items = addActiveItem(items, item);
 
-      assert.equal(items.length, 1);
-      assert.equal(items[0].id, 'shield-1');
-      assert.equal(items[0].type, 'shield');
+      expect(items).toHaveLength(1);
+      expect(items[0].id).toBe('shield-1');
+      expect(items[0].type).toBe('shield');
 
       for (let i = 2; i <= MAX_ACTIVE_ITEMS + 2; i++) {
         items = addActiveItem(items, {
@@ -142,7 +138,7 @@ describe('Правила игры (game rules)', () => {
           icon: '🛡️',
         });
       }
-      assert.equal(items.length, MAX_ACTIVE_ITEMS);
+      expect(items).toHaveLength(MAX_ACTIVE_ITEMS);
     });
 
     it('щит успешно удаляется из списка по id', () => {
@@ -152,8 +148,8 @@ describe('Правила игры (game rules)', () => {
       ];
       const updated = removeActiveItem(items, 'shield-1');
 
-      assert.equal(updated.length, 1);
-      assert.equal(updated[0].id, 'shield-2');
+      expect(updated).toHaveLength(1);
+      expect(updated[0].id).toBe('shield-2');
     });
 
     it('подбор щита на трассе добавляет его в список активных предметов', () => {
@@ -170,8 +166,27 @@ describe('Правила игры (game rules)', () => {
       };
       const updated = handleCollectiblePickup(state, collectible);
 
-      assert.equal(updated.activeItems.length, 1);
-      assert.equal(updated.activeItems[0].type, 'shield');
+      expect(updated.activeItems).toHaveLength(1);
+      expect(updated.activeItems[0].type).toBe('shield');
+    });
+
+    it('подбор щита с совпадающим id не создаёт дубликат id в инвентаре', () => {
+      const state: GameState = {
+        ...createInitialState(),
+        activeItems: [{ id: 'dup-id', type: 'shield', name: 'Защитный щит', icon: '🛡️' }],
+      };
+      const collectible: Collectible = {
+        id: 'dup-id',
+        type: 'shield',
+        name: 'Защитный щит',
+        icon: '🛡️',
+        x: 100,
+        y: 20,
+      };
+      const updated = handleCollectiblePickup(state, collectible);
+
+      expect(updated.activeItems).toHaveLength(2);
+      expect(new Set(updated.activeItems.map((i) => i.id)).size).toBe(2);
     });
   });
 
@@ -192,9 +207,9 @@ describe('Правила игры (game rules)', () => {
       ];
       const moved = moveEntities(collectibles, 100, 0.5);
 
-      assert.equal(moved.length, 2);
-      assert.equal(moved[0].x, 150);
-      assert.equal(moved[1].x, 50);
+      expect(moved).toHaveLength(2);
+      expect(moved[0].x).toBe(150);
+      expect(moved[1].x).toBe(50);
     });
   });
 
@@ -213,19 +228,19 @@ describe('Правила игры (game rules)', () => {
       };
 
       state = updateRecord(state, 99, onRecordBreak);
-      assert.equal(state.record, 100);
-      assert.equal(fireCount, 0);
-      assert.equal(state.hasFiredRecordConfettiThisRun, false);
+      expect(state.record).toBe(100);
+      expect(fireCount).toBe(0);
+      expect(state.hasFiredRecordConfettiThisRun).toBe(false);
 
       state = updateRecord(state, 101, onRecordBreak);
-      assert.equal(state.record, 101);
-      assert.equal(fireCount, 1);
-      assert.equal(state.hasFiredRecordConfettiThisRun, true);
+      expect(state.record).toBe(101);
+      expect(fireCount).toBe(1);
+      expect(state.hasFiredRecordConfettiThisRun).toBe(true);
 
       state = updateRecord(state, 102, onRecordBreak);
       state = updateRecord(state, 150, onRecordBreak);
-      assert.equal(state.record, 150);
-      assert.equal(fireCount, 1);
+      expect(state.record).toBe(150);
+      expect(fireCount).toBe(1);
     });
 
     it('при recordAtStart равном 0 салют не вызывается', () => {
@@ -240,8 +255,8 @@ describe('Правила игры (game rules)', () => {
       state = updateRecord(state, 10, () => {
         fireCount += 1;
       });
-      assert.equal(state.record, 10);
-      assert.equal(fireCount, 0);
+      expect(state.record).toBe(10);
+      expect(fireCount).toBe(0);
     });
 
     it('после перезагрузки страницы с hasFiredRecordConfettiThisRun: true салют не вызывается повторно', () => {
@@ -256,8 +271,8 @@ describe('Правила игры (game rules)', () => {
       state = updateRecord(state, 160, () => {
         fireCount += 1;
       });
-      assert.equal(state.record, 160);
-      assert.equal(fireCount, 0);
+      expect(state.record).toBe(160);
+      expect(fireCount).toBe(0);
     });
   });
 
@@ -269,12 +284,12 @@ describe('Правила игры (game rules)', () => {
       ];
 
       const afterHalfSec = updateActiveItems(items, 0.5);
-      assert.equal(afterHalfSec.length, 2);
-      assert.equal(afterHalfSec[0].timeLeft, 0.5);
+      expect(afterHalfSec).toHaveLength(2);
+      expect(afterHalfSec[0].timeLeft).toBe(0.5);
 
       const afterExpiry = updateActiveItems(afterHalfSec, 0.6);
-      assert.equal(afterExpiry.length, 1);
-      assert.equal(afterExpiry[0].id, '2');
+      expect(afterExpiry).toHaveLength(1);
+      expect(afterExpiry[0].id).toBe('2');
     });
   });
 
@@ -283,10 +298,10 @@ describe('Правила игры (game rules)', () => {
       const player = { y: 45, vy: 100, isJumping: true };
       const box = getPlayerBox(player);
 
-      assert.equal(box.x, 80);
-      assert.equal(box.y, 45);
-      assert.equal(box.width, 48);
-      assert.equal(box.height, 50);
+      expect(box.x).toBe(80);
+      expect(box.y).toBe(45);
+      expect(box.width).toBe(48);
+      expect(box.height).toBe(50);
     });
   });
 });

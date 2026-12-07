@@ -1,8 +1,14 @@
-import { describe, it } from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, it, expect } from 'vitest';
 
-import { loadGameState, saveGameState, clearGameState } from '../src/game/storage.ts';
+import {
+  loadGameState,
+  saveGameState,
+  clearGameState,
+  loadSettings,
+  saveSettings,
+} from '../src/game/storage.ts';
 import { createInitialState } from '../src/game/rules.ts';
+import { DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY } from '../src/game/constants.ts';
 import type { GameState } from '../src/game/types.ts';
 
 class MockStorage {
@@ -27,15 +33,16 @@ describe('Сохранение и валидация через Zod (storage and
     const storage = new MockStorage();
     const state = loadGameState(storage);
 
-    assert.equal(state.status, 'ready');
-    assert.equal(state.score, 0);
-    assert.equal(Array.isArray(state.activeItems), true);
+    expect(state.status).toBe('ready');
+    expect(state.score).toBe(0);
+    expect(state.selectedDinoId).toBeNull();
+    expect(Array.isArray(state.activeItems)).toBe(true);
   });
 
-  it('корректно сохраняет и восстанавливает валидное состояние со всеми таймерами и флагами', () => {
+  it('корректно сохраняет и восстанавливает валидное состояние со всеми таймерами, флагами и selectedDinoId', () => {
     const storage = new MockStorage();
     const originalState: GameState = {
-      ...createInitialState(250, 'Рекс-Бегун'),
+      ...createInitialState(250, 'Рекс-Бегун', 'txn:38613'),
       status: 'running',
       score: 120,
       spawnTimer: 1.2,
@@ -48,16 +55,29 @@ describe('Сохранение и валидация через Zod (storage and
     saveGameState(originalState, storage);
     const loadedState = loadGameState(storage);
 
-    assert.equal(loadedState.status, 'running');
-    assert.equal(loadedState.score, 120);
-    assert.equal(loadedState.record, 250);
-    assert.equal(loadedState.playerName, 'Рекс-Бегун');
-    assert.equal(loadedState.spawnTimer, 1.2);
-    assert.equal(loadedState.nextSpawnInterval, 1.5);
-    assert.equal(loadedState.recordAtStart, 250);
-    assert.equal(loadedState.hasFiredRecordConfettiThisRun, true);
-    assert.equal(loadedState.activeItems.length, 1);
-    assert.equal(loadedState.activeItems[0].name, 'Защитный щит');
+    expect(loadedState.status).toBe('running');
+    expect(loadedState.score).toBe(120);
+    expect(loadedState.record).toBe(250);
+    expect(loadedState.playerName).toBe('Рекс-Бегун');
+    expect(loadedState.selectedDinoId).toBe('txn:38613');
+    expect(loadedState.spawnTimer).toBe(1.2);
+    expect(loadedState.nextSpawnInterval).toBe(1.5);
+    expect(loadedState.recordAtStart).toBe(250);
+    expect(loadedState.hasFiredRecordConfettiThisRun).toBe(true);
+    expect(loadedState.activeItems).toHaveLength(1);
+    expect(loadedState.activeItems[0].name).toBe('Защитный щит');
+  });
+
+  it('сохраняет обратную совместимость с сохранениями без поля selectedDinoId', () => {
+    const storage = new MockStorage();
+    const legacyPayload = { ...createInitialState(150, 'Старый Дино') } as Record<string, unknown>;
+    delete legacyPayload.selectedDinoId;
+    storage.setItem('dino-game-state', JSON.stringify(legacyPayload));
+
+    const loaded = loadGameState(storage);
+    expect(loaded.record).toBe(150);
+    expect(loaded.playerName).toBe('Старый Дино');
+    expect(loaded.selectedDinoId).toBeNull();
   });
 
   it('при повреждении JSON восстанавливает состояние заново без ошибок', () => {
@@ -66,9 +86,9 @@ describe('Сохранение и валидация через Zod (storage and
 
     const state = loadGameState(storage);
 
-    assert.equal(state.status, 'ready');
-    assert.equal(state.score, 0);
-    assert.equal(storage.getItem('dino-game-state'), null);
+    expect(state.status).toBe('ready');
+    expect(state.score).toBe(0);
+    expect(storage.getItem('dino-game-state')).toBeNull();
   });
 
   it('при порче типов данных (невалидная Zod-схема) восстанавливает состояние без ошибок', () => {
@@ -83,9 +103,9 @@ describe('Сохранение и валидация через Zod (storage and
 
     const state = loadGameState(storage);
 
-    assert.equal(state.status, 'ready');
-    assert.equal(state.score, 0);
-    assert.equal(storage.getItem('dino-game-state'), null);
+    expect(state.status).toBe('ready');
+    expect(state.score).toBe(0);
+    expect(storage.getItem('dino-game-state')).toBeNull();
   });
 
   it('пустой объект без обязательных полей не проходит валидацию и сбрасывается', () => {
@@ -94,9 +114,9 @@ describe('Сохранение и валидация через Zod (storage and
 
     const state = loadGameState(storage);
 
-    assert.equal(state.status, 'ready');
-    assert.equal(state.score, 0);
-    assert.equal(storage.getItem('dino-game-state'), null);
+    expect(state.status).toBe('ready');
+    expect(state.score).toBe(0);
+    expect(storage.getItem('dino-game-state')).toBeNull();
   });
 
   it('пустое имя игрока (удалённое пользователем) корректно сохраняется и загружается', () => {
@@ -108,8 +128,8 @@ describe('Сохранение и валидация через Zod (storage and
     saveGameState(stateWithEmptyName, storage);
 
     const loaded = loadGameState(storage);
-    assert.equal(loaded.playerName, '');
-    assert.equal(loaded.record, 100);
+    expect(loaded.playerName).toBe('');
+    expect(loaded.record).toBe(100);
   });
 
   it('счёт больше 99999 (например 100000) успешно сохраняется и восстанавливается', () => {
@@ -122,8 +142,8 @@ describe('Сохранение и валидация через Zod (storage and
     saveGameState(highState, storage);
 
     const loaded = loadGameState(storage);
-    assert.equal(loaded.score, 150000);
-    assert.equal(loaded.record, 250000);
+    expect(loaded.score).toBe(150000);
+    expect(loaded.record).toBe(250000);
   });
 
   it('абсурдная скорость (1000000000) отклоняется схемой', () => {
@@ -135,26 +155,26 @@ describe('Сохранение и валидация через Zod (storage and
     storage.setItem('dino-game-state', JSON.stringify(absurdPayload));
 
     const state = loadGameState(storage);
-    assert.equal(state.speed, 320); // сброшено к начальному BASE_SPEED
+    expect(state.speed).toBe(320);
   });
 
   it('устаревший timestamp savedAt (1000000000) отклоняется схемой', () => {
     const storage = new MockStorage();
     const oldTimestampPayload = {
       ...createInitialState(100),
-      savedAt: 1000000000, // 1970 год
+      savedAt: 1000000000,
     };
     storage.setItem('dino-game-state', JSON.stringify(oldTimestampPayload));
 
     const state = loadGameState(storage);
-    assert.equal(state.score, 0); // сброшено к начальному
+    expect(state.score).toBe(0);
   });
 
   it('clearGameState корректно удаляет запись из хранилища', () => {
     const storage = new MockStorage();
     storage.setItem('dino-game-state', JSON.stringify(createInitialState(100)));
     clearGameState(storage);
-    assert.equal(storage.getItem('dino-game-state'), null);
+    expect(storage.getItem('dino-game-state')).toBeNull();
   });
 
   it('отклоняет несогласованное состояние игрока (y = 0, vy = 0, но isJumping = true)', () => {
@@ -167,9 +187,9 @@ describe('Сохранение и валидация через Zod (storage and
     storage.setItem('dino-game-state', JSON.stringify(inconsistentPlayerPayload));
 
     const state = loadGameState(storage);
-    assert.equal(state.status, 'ready');
-    assert.equal(state.player.isJumping, false);
-    assert.equal(storage.getItem('dino-game-state'), null);
+    expect(state.status).toBe('ready');
+    expect(state.player.isJumping).toBe(false);
+    expect(storage.getItem('dino-game-state')).toBeNull();
   });
 
   it('отклоняет игрока в воздухе (y > 0) с isJumping = false', () => {
@@ -182,8 +202,8 @@ describe('Сохранение и валидация через Zod (storage and
     storage.setItem('dino-game-state', JSON.stringify(midAirNotJumping));
 
     const state = loadGameState(storage);
-    assert.equal(state.status, 'ready');
-    assert.equal(storage.getItem('dino-game-state'), null);
+    expect(state.status).toBe('ready');
+    expect(storage.getItem('dino-game-state')).toBeNull();
   });
 
   it('отклоняет состояние, где текущий счёт превышает рекорд или recordAtStart > record', () => {
@@ -195,7 +215,7 @@ describe('Сохранение и валидация через Zod (storage and
       record: 50,
     };
     storage.setItem('dino-game-state', JSON.stringify(scoreExceedsRecord));
-    assert.equal(loadGameState(storage).status, 'ready');
+    expect(loadGameState(storage).status).toBe('ready');
 
     const badStartRecord: GameState = {
       ...createInitialState(50),
@@ -204,7 +224,7 @@ describe('Сохранение и валидация через Zod (storage and
       recordAtStart: 200,
     };
     storage.setItem('dino-game-state', JSON.stringify(badStartRecord));
-    assert.equal(loadGameState(storage).record, 0);
+    expect(loadGameState(storage).record).toBe(0);
   });
 
   it('отклоняет состояние с spawnTimer >= nextSpawnInterval или сущностями в статусе ready', () => {
@@ -216,7 +236,7 @@ describe('Сохранение и валидация через Zod (storage and
       nextSpawnInterval: 1.5,
     };
     storage.setItem('dino-game-state', JSON.stringify(badTimer));
-    assert.equal(loadGameState(storage).status, 'ready');
+    expect(loadGameState(storage).status).toBe('ready');
 
     const readyWithObstacles: GameState = {
       ...createInitialState(50),
@@ -224,7 +244,7 @@ describe('Сохранение и валидация через Zod (storage and
       obstacles: [{ id: 'obs-1', x: 300, width: 26, height: 44, type: 'single' }],
     };
     storage.setItem('dino-game-state', JSON.stringify(readyWithObstacles));
-    assert.equal(loadGameState(storage).obstacles.length, 0);
+    expect(loadGameState(storage).obstacles).toHaveLength(0);
   });
 
   it('отклоняет состояние с дублирующимися id в активных предметах', () => {
@@ -240,8 +260,8 @@ describe('Сохранение и валидация через Zod (storage and
     storage.setItem('dino-game-state', JSON.stringify(duplicateItems));
 
     const state = loadGameState(storage);
-    assert.equal(state.status, 'ready');
-    assert.equal(state.activeItems.length, 0);
+    expect(state.status).toBe('ready');
+    expect(state.activeItems).toHaveLength(0);
   });
 
   it('отклоняет gameover при наличии щита и салют при нулевом стартовом рекорде', () => {
@@ -253,7 +273,7 @@ describe('Сохранение и валидация через Zod (storage and
       activeItems: [{ id: 's-1', type: 'shield', name: 'Защитный щит', icon: '🛡️' }],
     };
     storage.setItem('dino-game-state', JSON.stringify(gameoverWithShield));
-    assert.equal(loadGameState(storage).status, 'ready');
+    expect(loadGameState(storage).status).toBe('ready');
 
     const invalidConfetti: GameState = {
       ...createInitialState(0),
@@ -264,6 +284,21 @@ describe('Сохранение и валидация через Zod (storage and
       hasFiredRecordConfettiThisRun: true,
     };
     storage.setItem('dino-game-state', JSON.stringify(invalidConfetti));
-    assert.equal(loadGameState(storage).hasFiredRecordConfettiThisRun, false);
+    expect(loadGameState(storage).hasFiredRecordConfettiThisRun).toBe(false);
+  });
+
+  it('корректно сохраняет и восстанавливает настройки игрока и сбрасывает битые настройки', () => {
+    const storage = new MockStorage();
+    expect(loadSettings(storage)).toEqual(DEFAULT_SETTINGS);
+
+    saveSettings({ theme: 'dark' }, storage);
+    expect(loadSettings(storage)).toEqual({ theme: 'dark' });
+
+    storage.setItem(SETTINGS_STORAGE_KEY, '{broken_json');
+    expect(loadSettings(storage)).toEqual(DEFAULT_SETTINGS);
+    expect(storage.getItem(SETTINGS_STORAGE_KEY)).toBeNull();
+
+    storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ theme: 'neon' }));
+    expect(loadSettings(storage)).toEqual(DEFAULT_SETTINGS);
   });
 });
