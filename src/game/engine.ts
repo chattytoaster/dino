@@ -33,6 +33,9 @@ import type {
 } from './types.ts';
 
 function generateId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
@@ -117,9 +120,10 @@ export class GameEngine {
   public start(): void {
     const prevRecord = this.state.record;
     const currentName = this.state.playerName;
+    const selectedDinoId = this.state.selectedDinoId;
 
     this.state = {
-      ...createInitialState(prevRecord, currentName),
+      ...createInitialState(prevRecord, currentName, selectedDinoId),
       status: 'running',
     };
     this.saveTimer = 0;
@@ -154,6 +158,19 @@ export class GameEngine {
     this.state = {
       ...this.state,
       playerName: nextName,
+    };
+    this.save();
+    this.notify();
+  }
+
+  public setSelectedDinoId(dinoId: string | null): void {
+    const nextId = typeof dinoId === 'string' && dinoId.trim().length > 0 ? dinoId.trim().slice(0, 64) : null;
+    if (nextId === this.state.selectedDinoId) {
+      return;
+    }
+    this.state = {
+      ...this.state,
+      selectedDinoId: nextId,
     };
     this.save();
     this.notify();

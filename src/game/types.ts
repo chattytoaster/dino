@@ -1,5 +1,11 @@
 export type GameStatus = 'ready' | 'running' | 'gameover';
 
+export type ThemeMode = 'light' | 'dark';
+
+export interface PlayerSettings {
+  theme: ThemeMode;
+}
+
 export interface PlayerState {
   y: number;
   vy: number;
@@ -43,6 +49,7 @@ export interface GameState {
   record: number;
   speed: number;
   playerName: string;
+  selectedDinoId: string | null;
   player: PlayerState;
   obstacles: Obstacle[];
   collectibles: Collectible[];

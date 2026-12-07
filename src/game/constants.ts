@@ -1,4 +1,4 @@
-import type { ItemDefinition, ItemType } from './types.ts';
+import type { ItemDefinition, ItemType, PlayerSettings } from './types.ts';
 
 export const SCENE_WIDTH = 840;
 export const SCENE_HEIGHT = 280;
@@ -21,6 +21,11 @@ export const COLLECTIBLE_SIZE = 32;
 export const SHIELD_SPAWN_CHANCE = 0.12;
 
 export const STORAGE_KEY = 'dino-game-state';
+export const SETTINGS_STORAGE_KEY = 'dino-game-settings';
+
+export const DEFAULT_SETTINGS: PlayerSettings = {
+  theme: 'light',
+};
 
 export const ITEM_DEFINITIONS: Record<ItemType, ItemDefinition> = {
   shield: {

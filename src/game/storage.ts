@@ -1,7 +1,7 @@
-import { GameStateSchema } from './schema.ts';
+import { GameStateSchema, PlayerSettingsSchema } from './schema.ts';
 import { createInitialState } from './rules.ts';
-import { STORAGE_KEY } from './constants.ts';
-import type { GameState } from './types.ts';
+import { DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY, STORAGE_KEY } from './constants.ts';
+import type { GameState, PlayerSettings } from './types.ts';
 
 export function loadGameState(
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null = globalThis.localStorage,
@@ -67,5 +67,57 @@ export function clearGameState(
     storage.removeItem(key);
   } catch {
     // ignore
+  }
+}
+
+export function loadSettings(
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null = globalThis.localStorage,
+  key = SETTINGS_STORAGE_KEY,
+): PlayerSettings {
+  if (!storage) {
+    return { ...DEFAULT_SETTINGS };
+  }
+
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) {
+      return { ...DEFAULT_SETTINGS };
+    }
+
+    const parsedJson: unknown = JSON.parse(raw);
+    const result = PlayerSettingsSchema.safeParse(parsedJson);
+    if (!result.success) {
+      try {
+        storage.removeItem(key);
+      } catch {
+        // ignore
+      }
+      return { ...DEFAULT_SETTINGS };
+    }
+
+    return result.data;
+  } catch {
+    try {
+      storage.removeItem(key);
+    } catch {
+      // ignore
+    }
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+export function saveSettings(
+  settings: PlayerSettings,
+  storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null = globalThis.localStorage,
+  key = SETTINGS_STORAGE_KEY,
+): boolean {
+  if (!storage) return false;
+  try {
+    const validated = PlayerSettingsSchema.safeParse(settings);
+    if (!validated.success) return false;
+    storage.setItem(key, JSON.stringify(validated.data));
+    return true;
+  } catch {
+    return false;
   }
 }

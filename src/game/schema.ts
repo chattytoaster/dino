@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { BASE_SPEED, JUMP_SPEED, MAX_SPEED, MAX_ACTIVE_ITEMS, SCENE_HEIGHT } from './constants.ts';
 
+export const PlayerSettingsSchema = z.object({
+  theme: z.enum(['light', 'dark']),
+});
+
 export const ActiveItemSchema = z.object({
   id: z.string().min(1).max(64),
   type: z.literal('shield'),
@@ -73,6 +77,7 @@ export const GameStateSchema = z
       .min(BASE_SPEED - 1)
       .max(MAX_SPEED + 50),
     playerName: z.string().max(30),
+    selectedDinoId: z.string().min(1).max(64).nullable().optional().default(null),
     player: PlayerSchema,
     obstacles: z.array(ObstacleSchema),
     collectibles: z.array(CollectibleSchema),

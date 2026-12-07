@@ -19,7 +19,11 @@ import type {
   PlayerState,
 } from './types.ts';
 
-export function createInitialState(record = 0, playerName = 'Дино'): GameState {
+export function createInitialState(
+  record = 0,
+  playerName = 'Дино',
+  selectedDinoId: string | null = null,
+): GameState {
   const safeRecord = Math.max(0, Math.floor(record) || 0);
   return {
     status: 'ready',
@@ -27,6 +31,10 @@ export function createInitialState(record = 0, playerName = 'Дино'): GameSta
     record: safeRecord,
     speed: BASE_SPEED,
     playerName: typeof playerName === 'string' ? playerName.slice(0, 30) : 'Дино',
+    selectedDinoId:
+      typeof selectedDinoId === 'string' && selectedDinoId.trim().length > 0
+        ? selectedDinoId.trim().slice(0, 64)
+        : null,
     player: {
       y: 0,
       vy: 0,
@@ -164,8 +172,11 @@ export function handleCollectiblePickup(state: GameState, collectible: Collectib
     return state;
   }
 
+  const alreadyExists = state.activeItems.some((existing) => existing.id === collectible.id);
+  const safeId = alreadyExists ? `${collectible.id}-${state.activeItems.length + 1}` : collectible.id;
+
   const item: ActiveItem = {
-    id: collectible.id,
+    id: safeId,
     type: 'shield',
     name: collectible.name,
     icon: collectible.icon,
