@@ -82,4 +82,5 @@ export interface ItemDefinition {
 export interface GameEngineOptions {
   onRender?: (state: GameState) => void;
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
+  autoStartLoop?: boolean;
 }

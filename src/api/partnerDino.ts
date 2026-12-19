@@ -12,6 +12,20 @@ export const DINO_CATEGORIES = [
 
 export type DinoCategory = (typeof DINO_CATEGORIES)[number]['id'];
 
+export const DEFAULT_DINO_CATEGORY: DinoCategory = 'Tyrannosauridae';
+
+const DINO_CATEGORY_IDS = new Set<string>(DINO_CATEGORIES.map((c) => c.id));
+
+export function isDinoCategory(value: string | null | undefined): value is DinoCategory {
+  return typeof value === 'string' && DINO_CATEGORY_IDS.has(value);
+}
+
+export function buildDinoDetailPath(dinoId: string): string {
+  const safeDirectPattern = /^[A-Za-z0-9:_-]+$/;
+  const segment = safeDirectPattern.test(dinoId) ? dinoId : encodeURIComponent(dinoId);
+  return `/catalog/${segment}`;
+}
+
 const RIGHT_FACING_PHYLOPIC_IDS = new Set([
   '11822',
   '2034',

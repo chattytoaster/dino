@@ -6,11 +6,16 @@ test.describe('Дино — E2E сценарии', () => {
   }) => {
     await page.goto('/');
 
+    await page.getByRole('link', { name: /Каталог динозавров/i }).click();
+    await expect(page).toHaveURL(/\/catalog$/);
     await expect(page.getByText('Tyrannosaurus')).toBeVisible();
 
     const dinoCard = page.locator('li', { hasText: 'Tyrannosaurus' });
     await dinoCard.getByRole('button', { name: 'Выбрать' }).click();
     await expect(page.getByText('Персонаж: Tyrannosaurus')).toBeVisible();
+
+    await page.getByRole('link', { name: /🦖 Игра/i }).click();
+    await expect(page).toHaveURL(/\/$/);
 
     await page.getByRole('button', { name: /Светлая тема/i }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -56,7 +61,7 @@ test.describe('Дино — E2E сценарии', () => {
       await route.continue();
     });
 
-    await page.goto('/');
+    await page.goto('/catalog');
 
     const alert = page.getByRole('alert');
     await expect(alert).toContainText(/HTTP 500/i);
@@ -66,6 +71,7 @@ test.describe('Дино — E2E сценарии', () => {
     await expect(page.getByText('Tyrannosaurus')).toBeVisible();
 
     await page.getByRole('button', { name: 'Цератопсы' }).click();
+    await expect(page).toHaveURL(/\/catalog\?category=Ceratopsidae/);
     await expect(page.getByText('Triceratops')).toBeVisible();
   });
 });

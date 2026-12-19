@@ -1,52 +1,55 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  buildDinoDetailPath,
+  DEFAULT_DINO_CATEGORY,
   DINO_CATEGORIES,
   fetchDinos,
-  shouldFlipDinoRight,
+  isDinoCategory,
   type DinoCategory,
   type PartnerDino,
 } from '../api/partnerDino.ts';
 import { useGameActions, useSelectedDino } from '../context/GameContext.tsx';
-
-interface DinoAvatarProps {
-  dino: PartnerDino;
-}
-
-const DinoAvatar: React.FC<DinoAvatarProps> = ({ dino }) => {
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-  const showImage = Boolean(dino.imageUrl) && failedUrl !== dino.imageUrl;
-  const flipRight = shouldFlipDinoRight(dino);
-
-  if (showImage && dino.imageUrl) {
-    return (
-      <img
-        className={`dino-thumb${flipRight ? ' dino-face-right' : ''}`}
-        src={dino.imageUrl}
-        alt={dino.name}
-        loading="lazy"
-        onError={() => setFailedUrl(dino.imageUrl)}
-      />
-    );
-  }
-
-  return (
-    <span className="dino-thumb-fallback" aria-hidden="true">
-      🦕
-    </span>
-  );
-};
+import { DinoAvatar } from './DinoAvatar.tsx';
+import { CopyLinkButton } from './CopyLinkButton.tsx';
+import { SelectedDinoNotice } from './SelectedDinoNotice.tsx';
 
 export const DinoCatalog: React.FC = () => {
-  const [category, setCategory] = useState<DinoCategory>('Tyrannosauridae');
-  const [search, setSearch] = useState('');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const navigationType = useNavigationType();
 
-  const { selectedDinoId, selectedDino, status: selectedStatus, errorMessage, retry } =
-    useSelectedDino();
-  const { setSelectedDinoId } = useGameActions();
-  const queryClient = useQueryClient();
+  const rawCategory = searchParams.get('category');
+  const category: DinoCategory = isDinoCategory(rawCategory)
+    ? rawCategory
+    : DEFAULT_DINO_CATEGORY;
+  const urlSearch = searchParams.get('q') ?? '';
+  const [search, setSearch] = useState(urlSearch);
+  const pendingSearchRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (navigationType === 'POP') {
+      pendingSearchRef.current = null;
+      setSearch(urlSearch);
+      return;
+    }
+
+    if (pendingSearchRef.current !== null) {
+      if (urlSearch === pendingSearchRef.current) {
+        pendingSearchRef.current = null;
+      }
+      return;
+    }
+
+    setSearch(urlSearch);
+  }, [urlSearch, navigationType]);
 
   const trimmedSearch = search.replace(/%/g, '').trim();
+
+  const { selectedDinoId, selectedDino, status: selectedStatus, retry } = useSelectedDino();
+  const { setSelectedDinoId } = useGameActions();
+  const queryClient = useQueryClient();
 
   const {
     data: dinos,
@@ -60,9 +63,31 @@ export const DinoCatalog: React.FC = () => {
     queryFn: ({ signal }) => fetchDinos({ category, search: trimmedSearch }, { signal }),
   });
 
-  const handleResetFilters = () => {
+  const handleCategoryChange = (nextCategory: DinoCategory) => {
+    if (trimmedSearch.length === 0 && rawCategory === nextCategory) {
+      return;
+    }
+    pendingSearchRef.current = null;
     setSearch('');
-    setCategory('Tyrannosauridae');
+    const next = new URLSearchParams();
+    next.set('category', nextCategory);
+    setSearchParams(next);
+  };
+
+  const handleSearchChange = (nextValue: string) => {
+    pendingSearchRef.current = nextValue;
+    setSearch(nextValue);
+    const next = new URLSearchParams();
+    if (nextValue.length > 0) {
+      next.set('q', nextValue);
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleResetFilters = () => {
+    pendingSearchRef.current = null;
+    setSearch('');
+    setSearchParams(new URLSearchParams(), { replace: true });
   };
 
   const handleRetryCatalog = () => {
@@ -92,52 +117,20 @@ export const DinoCatalog: React.FC = () => {
               : 'Текущий бегун: Классический Дино 🦖'}
           </p>
         </div>
-        <button
-          type="button"
-          className={`chip-btn${selectedDinoId === null ? ' is-active' : ''}`}
-          onClick={() => setSelectedDinoId(null)}
-          disabled={selectedDinoId === null}
-        >
-          Классический Дино 🦖
-        </button>
-      </div>
-
-      {selectedStatus === 'missing' && (
-        <div className="partner-notice partner-notice-warning" role="alert">
-          <span>
-            Выбранный ранее динозавр ({selectedDinoId}) больше недоступен у партнёра. Игра
-            продолжается с классическим Дино, ваш прогресс сохранён.
-          </span>
+        <div className="catalog-header-actions">
+          <CopyLinkButton label="Поделиться подборкой" />
           <button
             type="button"
-            className="chip-btn"
+            className={`chip-btn${selectedDinoId === null ? ' is-active' : ''}`}
             onClick={() => setSelectedDinoId(null)}
+            disabled={selectedDinoId === null}
           >
-            Понятно
+            Классический Дино 🦖
           </button>
         </div>
-      )}
+      </div>
 
-      {selectedStatus === 'error' && (
-        <div className="partner-notice partner-notice-error" role="alert">
-          <span>
-            {errorMessage ?? 'Не удалось проверить выбранного динозавра.'} Игра продолжается с
-            классическим Дино.
-          </span>
-          <div className="partner-notice-actions">
-            <button type="button" className="chip-btn" onClick={retry}>
-              Повторить
-            </button>
-            <button
-              type="button"
-              className="chip-btn"
-              onClick={() => setSelectedDinoId(null)}
-            >
-              Сбросить выбор
-            </button>
-          </div>
-        </div>
-      )}
+      <SelectedDinoNotice />
 
       <div className="catalog-controls">
         <div className="category-tabs" role="group" aria-label="Категории динозавров">
@@ -149,10 +142,7 @@ export const DinoCatalog: React.FC = () => {
                 type="button"
                 className={`chip-btn${isActive ? ' is-active' : ''}`}
                 aria-pressed={isActive}
-                onClick={() => {
-                  setSearch('');
-                  setCategory(cat.id);
-                }}
+                onClick={() => handleCategoryChange(cat.id)}
               >
                 {cat.label}
               </button>
@@ -170,13 +160,13 @@ export const DinoCatalog: React.FC = () => {
             className="player-input catalog-search-input"
             placeholder="Поиск вида (например, Tyrannosaurus)..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => handleSearchChange(e.target.value)}
           />
           {search.length > 0 && (
             <button
               type="button"
               className="chip-btn"
-              onClick={() => setSearch('')}
+              onClick={() => handleSearchChange('')}
               aria-label="Очистить поиск"
             >
               ✕
@@ -223,30 +213,44 @@ export const DinoCatalog: React.FC = () => {
           <ul className="dino-grid" aria-label="Список динозавров">
             {dinos.map((dino) => {
               const isSelected = selectedDinoId === dino.id;
+              const detailPath = buildDinoDetailPath(dino.id);
               return (
                 <li
                   key={dino.id}
                   className={`dino-card${isSelected ? ' is-selected' : ''}`}
                 >
-                  <div className="dino-card-head">
+                  <Link
+                    to={detailPath}
+                    state={{ fromCatalogSearch: location.search }}
+                    className="dino-card-head dino-card-link"
+                  >
                     <DinoAvatar dino={dino} />
                     <div className="dino-card-title">
                       <strong>{dino.name}</strong>
                       {dino.author && <span className="dino-author">{dino.author}</span>}
                     </div>
-                  </div>
+                  </Link>
                   <p className="dino-meta">
                     {dino.diet} • {dino.epoch}
                   </p>
                   <p className="dino-age">{dino.ageRange}</p>
-                  <button
-                    type="button"
-                    className={`chip-btn dino-select-btn${isSelected ? ' is-active' : ''}`}
-                    aria-pressed={isSelected}
-                    onClick={() => handleSelectDino(dino, isSelected)}
-                  >
-                    {isSelected ? 'Выбран ✓' : 'Выбрать'}
-                  </button>
+                  <div className="dino-card-actions">
+                    <Link
+                      to={detailPath}
+                      state={{ fromCatalogSearch: location.search }}
+                      className="chip-btn chip-link"
+                    >
+                      Подробнее
+                    </Link>
+                    <button
+                      type="button"
+                      className={`chip-btn dino-select-btn${isSelected ? ' is-active' : ''}`}
+                      aria-pressed={isSelected}
+                      onClick={() => handleSelectDino(dino, isSelected)}
+                    >
+                      {isSelected ? 'Выбран ✓' : 'Выбрать'}
+                    </button>
+                  </div>
                 </li>
               );
             })}

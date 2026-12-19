@@ -55,6 +55,7 @@ describe('App integration (игровой интерфейс, прогресс, 
     const user = userEvent.setup();
     const { unmount } = renderWithProviders(<App />);
 
+    await user.click(screen.getByRole('link', { name: /Каталог динозавров/i }));
     expect(await screen.findByText('Tyrannosaurus')).toBeInTheDocument();
     const selectButtons = screen.getAllByRole('button', { name: 'Выбрать' });
     await user.click(selectButtons[0]);
@@ -64,6 +65,7 @@ describe('App integration (игровой интерфейс, прогресс, 
     });
     expect(screen.getByRole('contentinfo')).toHaveTextContent(/Бегун: Tyrannosaurus/i);
 
+    await user.click(screen.getByRole('link', { name: /🦖 Игра/i }));
     await user.keyboard(' ');
     expect(screen.getByRole('button', { name: 'Заново' })).toBeInTheDocument();
     expect(screen.getByText('Персонаж: Tyrannosaurus')).toBeInTheDocument();
@@ -96,7 +98,7 @@ describe('App integration (игровой интерфейс, прогресс, 
       }),
     );
 
-    renderWithProviders(<App />);
+    renderWithProviders(<App />, { initialEntries: ['/catalog'] });
 
     expect(await screen.findByText('Tyrannosaurus')).toBeInTheDocument();
     const selectButtons = screen.getAllByRole('button', { name: 'Выбрать' });
@@ -104,8 +106,10 @@ describe('App integration (игровой интерфейс, прогресс, 
 
     expect(screen.getByText('Персонаж: Tyrannosaurus')).toBeInTheDocument();
     expect(screen.getByRole('contentinfo')).toHaveTextContent(/Бегун: Tyrannosaurus/i);
+
+    await user.click(screen.getByRole('link', { name: /🦖 Игра/i }));
     expect(screen.getByLabelText('Tyrannosaurus')).toBeInTheDocument();
-    expect(screen.getAllByAltText('Tyrannosaurus')).toHaveLength(2);
+    expect(screen.getByAltText('Tyrannosaurus')).toBeInTheDocument();
   });
 
   it('сохраняет прогресс и продолжает работать, если партнёр удалил выбранного динозавра', async () => {

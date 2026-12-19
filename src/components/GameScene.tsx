@@ -4,10 +4,11 @@ import { Ground } from './Ground.tsx';
 import { Player } from './Player.tsx';
 import { EntitiesLayer } from './EntitiesLayer.tsx';
 import { MessageOverlay } from './MessageOverlay.tsx';
-import { useGameActions, useGameSelector } from '../context/GameContext.tsx';
+import { useGameActions, useGameSceneLifecycle, useGameSelector } from '../context/GameContext.tsx';
 import { useSettings } from '../context/SettingsContext.tsx';
 
 export const GameScene: React.FC = () => {
+  useGameSceneLifecycle();
   const obstacles = useGameSelector((s) => s.obstacles);
   const collectibles = useGameSelector((s) => s.collectibles);
   const { jump } = useGameActions();

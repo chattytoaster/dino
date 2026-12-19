@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { BrowserRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SettingsProvider } from './context/SettingsContext.tsx';
 import { GameProvider } from './context/GameContext.tsx';
@@ -24,7 +25,9 @@ if (rootElement) {
       <QueryClientProvider client={queryClient}>
         <SettingsProvider>
           <GameProvider>
-            <App />
+            <BrowserRouter>
+              <App />
+            </BrowserRouter>
           </GameProvider>
         </SettingsProvider>
       </QueryClientProvider>

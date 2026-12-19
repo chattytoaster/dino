@@ -1,4 +1,5 @@
 import React from 'react';
+import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, type RenderResult } from '@testing-library/react';
 import { SettingsProvider } from '../../src/context/SettingsContext.tsx';
@@ -9,6 +10,7 @@ export interface RenderWithProvidersOptions {
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
   engine?: GameEngine;
   queryClient?: QueryClient;
+  initialEntries?: string[];
 }
 
 export function createTestQueryClient(): QueryClient {
@@ -28,12 +30,13 @@ export function renderWithProviders(
 ): RenderResult & { queryClient: QueryClient } {
   const queryClient = options.queryClient ?? createTestQueryClient();
   const storage = options.storage ?? localStorage;
+  const initialEntries = options.initialEntries ?? ['/'];
 
   const result = render(
     <QueryClientProvider client={queryClient}>
       <SettingsProvider storage={storage}>
         <GameProvider storage={storage} engine={options.engine}>
-          {ui}
+          <MemoryRouter initialEntries={initialEntries}>{ui}</MemoryRouter>
         </GameProvider>
       </SettingsProvider>
     </QueryClientProvider>,

@@ -59,7 +59,7 @@ export const GameProvider: React.FC<GameProviderProps> = ({
   engine: providedEngine,
 }) => {
   const engine = useMemo(
-    () => providedEngine ?? new GameEngine({ storage }),
+    () => providedEngine ?? new GameEngine({ storage, autoStartLoop: false }),
     [providedEngine, storage],
   );
 
@@ -69,25 +69,11 @@ export const GameProvider: React.FC<GameProviderProps> = ({
   );
 
   useEffect(() => {
-    engine.attach();
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' && e.code !== 'ArrowUp') {
-        return;
-      }
-      if (isInteractiveKeyboardTarget(e.target, e.code)) {
-        return;
-      }
-
-      e.preventDefault();
-      engine.jump();
-    };
-
     const handlePointerClick = (e: MouseEvent) => {
       if (e.detail > 0 && e.target instanceof HTMLElement) {
-        const button = e.target.closest('button');
-        if (button instanceof HTMLElement) {
-          button.blur();
+        const interactive = e.target.closest('button, a');
+        if (interactive instanceof HTMLElement) {
+          interactive.blur();
         }
       }
     };
@@ -96,14 +82,13 @@ export const GameProvider: React.FC<GameProviderProps> = ({
       engine.save();
     };
 
-    window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('click', handlePointerClick);
     window.addEventListener('beforeunload', handleBeforeUnload);
 
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('click', handlePointerClick);
       window.removeEventListener('beforeunload', handleBeforeUnload);
+      engine.save();
       engine.detach();
     };
   }, [engine]);
@@ -237,4 +222,35 @@ export function useSelectedDino(): SelectedDinoState {
     throw new Error('useSelectedDino должен использоваться внутри GameProvider');
   }
   return ctx;
+}
+
+export function useGameSceneLifecycle(): void {
+  const engine = useContext(GameEngineContext);
+  if (!engine) {
+    throw new Error('useGameSceneLifecycle должен использоваться внутри GameProvider');
+  }
+
+  useEffect(() => {
+    engine.attach();
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' && e.code !== 'ArrowUp') {
+        return;
+      }
+      if (isInteractiveKeyboardTarget(e.target, e.code)) {
+        return;
+      }
+
+      e.preventDefault();
+      engine.jump();
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      engine.save();
+      engine.detach();
+    };
+  }, [engine]);
 }

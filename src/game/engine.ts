@@ -58,7 +58,9 @@ export class GameEngine {
     this.handleVisibilityChange = this.handleVisibilityChange.bind(this);
     this.handleWindowFocus = this.handleWindowFocus.bind(this);
 
-    this.attach();
+    if (options.autoStartLoop !== false) {
+      this.attach();
+    }
   }
 
   public attach(): void {
