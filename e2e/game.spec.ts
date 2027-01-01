@@ -1,10 +1,10 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures.ts';
 
 test.describe('Дино — E2E сценарии', () => {
   test('главный сценарий игры: загрузка динозавров, настройки, забег, прыжок, сохранение и рестарт', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('./');
 
     await page.getByRole('link', { name: /Каталог динозавров/i }).click();
     await expect(page).toHaveURL(/\/catalog$/);
@@ -15,7 +15,7 @@ test.describe('Дино — E2E сценарии', () => {
     await expect(page.getByText('Персонаж: Tyrannosaurus')).toBeVisible();
 
     await page.getByRole('link', { name: /🦖 Игра/i }).click();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/(?:dino\/?)?$/);
 
     await page.getByRole('button', { name: /Светлая тема/i }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -58,10 +58,10 @@ test.describe('Дино — E2E сценарии', () => {
         });
         return;
       }
-      await route.continue();
+      await route.fallback();
     });
 
-    await page.goto('/catalog');
+    await page.goto('./catalog');
 
     const alert = page.getByRole('alert');
     await expect(alert).toContainText(/HTTP 500/i);

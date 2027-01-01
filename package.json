@@ -9,6 +9,7 @@
     "dev:mock": "node scripts/dev-mock.mjs",
     "mock:api": "node mock-server/server.mjs",
     "build": "tsc && vite build",
+    "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

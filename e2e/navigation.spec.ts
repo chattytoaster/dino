@@ -1,10 +1,10 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, attachMockPartnerApi } from './fixtures.ts';
 
 test.describe('Навигация и прямые ссылки — E2E сценарии', () => {
   test('сценарий 1: открытие объекта из результатов фильтрации и возврат кнопкой «Назад» сохраняет условия', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('./');
     await page.getByRole('link', { name: /Каталог динозавров/i }).click();
     await expect(page).toHaveURL(/\/catalog$/);
 
@@ -36,7 +36,7 @@ test.describe('Навигация и прямые ссылки — E2E сцен�
   test('текстовый поиск сохраняется при «Назад» из карточки и не создаёт запись истории на каждую букву', async ({
     page,
   }) => {
-    await page.goto('/');
+    await page.goto('./');
     await page.getByRole('link', { name: /Каталог динозавров/i }).click();
     await expect(page).toHaveURL(/\/catalog$/);
 
@@ -69,7 +69,7 @@ test.describe('Навигация и прямые ссылки — E2E сцен�
     await page.goBack();
     await expect(page).toHaveURL(/\/catalog\?q=raptor/);
     await page.goBack();
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/(?:dino\/?)?$/);
     await expect(page.getByRole('link', { name: /🦖 Игра/i })).toHaveAttribute(
       'aria-current',
       'page',
@@ -81,10 +81,11 @@ test.describe('Навигация и прямые ссылки — E2E сцен�
     baseURL,
   }) => {
     const cleanContext = await browser.newContext({ baseURL });
+    await attachMockPartnerApi(cleanContext);
     const page = await cleanContext.newPage();
 
     try {
-      await page.goto('/catalog/txn:38866');
+      await page.goto('./catalog/txn:38866');
 
       await expect(page.getByRole('heading', { name: 'Triceratops' })).toBeVisible();
       await expect(page.getByText(/Marsh 1889/i)).toBeVisible();
@@ -107,7 +108,7 @@ test.describe('Навигация и прямые ссылки — E2E сцен�
     page,
     context,
   }) => {
-    await page.goto('/catalog?category=Stegosauria');
+    await page.goto('./catalog?category=Stegosauria');
     await expect(page.getByRole('button', { name: 'Стегозавры' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -137,7 +138,7 @@ test.describe('Навигация и прямые ссылки — E2E сцен�
     page,
   }) => {
     // Неизвестный адрес
-    await page.goto('/unknown-page-404');
+    await page.goto('./unknown-page-404');
     await expect(
       page.getByRole('heading', { name: /Такой страницы не существует/i }),
     ).toBeVisible();
@@ -146,7 +147,7 @@ test.describe('Навигация и прямые ссылки — E2E сцен�
     await expect(page.getByText('Tyrannosaurus')).toBeVisible();
 
     // Старая ссылка на удалённый объект
-    await page.goto('/catalog/txn:deleted-by-partner');
+    await page.goto('./catalog/txn:deleted-by-partner');
     await expect(page.getByRole('heading', { name: /Динозавр не найден/i })).toBeVisible();
     await expect(page.getByText(/удалён из каталога партнёра/i)).toBeVisible();
     await page.getByRole('link', { name: /Открыть каталог динозавров/i }).click();
@@ -163,10 +164,10 @@ test.describe('Навигация и прямые ссылки — E2E сцен�
         });
         return;
       }
-      await route.continue();
+      await route.fallback();
     });
 
-    await page.goto('/catalog/txn:38613');
+    await page.goto('./catalog/txn:38613');
     await expect(page.getByRole('alert')).toContainText(/HTTP 500/i);
 
     shouldFail = false;
