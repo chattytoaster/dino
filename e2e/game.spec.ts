@@ -8,7 +8,7 @@ test.describe('Дино — E2E сценарии', () => {
 
     await page.getByRole('link', { name: /Каталог динозавров/i }).click();
     await expect(page).toHaveURL(/\/catalog$/);
-    await expect(page.getByText('Tyrannosaurus')).toBeVisible();
+    await expect(page.getByText('NonExistentDinoForCIDemo')).toBeVisible({ timeout: 2000 });
 
     const dinoCard = page.locator('li', { hasText: 'Tyrannosaurus' });
     await dinoCard.getByRole('button', { name: 'Выбрать' }).click();
